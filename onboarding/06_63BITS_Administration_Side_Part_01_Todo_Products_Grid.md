@@ -105,7 +105,7 @@ Each property of this class represents a column of the grid.
 
 Next, let's add a `_categories` property to the `GridModel` and assign its value through the constructor.
 
-`IReadOnlyList<KeyValueTuple<int?, string>> _categories` — this property represents the collection of categories used to populate the drop-down options for the **Category** lookup column in the DataGrid.
+`ReadOnlyCollection<KeyValueTuple<int?, string>> _categories` — this property represents the collection of categories used to populate the drop-down options for the **Category** lookup column in the DataGrid.
 
 The `KeyValueTuple` class, provided by the `SixtyThreeBits.Libraries` namespace, represents a pair of **Key** and **Value**. This class is specifically designed to supply data to drop-down and lookup components throughout the system.
 

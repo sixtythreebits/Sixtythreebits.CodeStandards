@@ -255,7 +255,7 @@ public record ProductsListDTO
 Once `ProductsListDTO` is ready, the method can be implemented:
 
 ```csharp
-public async Task<Result63<List<ProductsListDTO>>> ProductsList()
+public async Task<Result63<ReadOnlyCollection<ProductsListDTO>>> ProductsList()
 {
     var result = await TryAsync(
         logString: $"{nameof(ProductsList)}()",
@@ -271,7 +271,7 @@ public async Task<Result63<List<ProductsListDTO>>> ProductsList()
                 var resultQueryable = sqb.ExecuteTableValuedFunction<ProductsListDTO>();
                 resultQueryable = resultQueryable.OrderByDescending(item => item.ProductDateCreated);
 
-                var result = await resultQueryable.ToListAsync();
+                var result = await resultQueryable.ToReadOnlyListAsync();
 
                 return result;
             }
@@ -288,11 +288,11 @@ The `TryAsync`, `logString`, `tryFunc`, `dbContext`, and `SqlQueryBuilder` mecha
 
 | Code | Description |
 |---|---|
-| `Task<Result63<List<ProductsListDTO>>>` return type | A list method returns a `Result63<List<ProductsListDTO>>`. On success, `Value` holds a `List<ProductsListDTO>` containing every record produced by the table-valued function, rather than a single `int?`. |
+| `Task<Result63<ReadOnlyCollection<ProductsListDTO>>>` return type | A list method returns a `Result63<ReadOnlyCollection<ProductsListDTO>>`. On success, `Value` holds a `ReadOnlyCollection<ProductsListDTO>` containing every record produced by the table-valued function, rather than a single `int?`. |
 | `ProductsList()` — no parameters | This method takes no parameters, so no `DatabaseActions` enum or DTO is passed, and the `SqlQueryBuilder` constructor receives no `sqlParameters` argument. Consequently, `logString` records the method name with empty parentheses: `ProductsList()`. |
 | `var resultQueryable = sqb.ExecuteTableValuedFunction<ProductsListDTO>();` | Calls `ExecuteTableValuedFunction` to execute the function and return an `IQueryable<ProductsListDTO>`. The variable is explicitly named `resultQueryable` to make clear that the result is still an `IQueryable` — not yet materialized — so sorting and filtering can be composed before the query reaches the database. **This naming is mandatory.** |
 | `resultQueryable = resultQueryable.OrderByDescending(item => item.ProductDateCreated);` | Applies a descending sort by `ProductDateCreated`. As a deferred `IQueryable` operation, it is translated into SQL rather than executed in memory. |
-| `var result = await resultQueryable.ToListAsync();` | Materializes the query against the database. The materialized variable is explicitly named `result` to distinguish it from the queryable — `result` holds the executed `List<ProductsListDTO>`. **This naming is mandatory.** |
+| `var result = await resultQueryable.ToReadOnlyListAsync();` | Materializes the query against the database. The materialized variable is explicitly named `result` to distinguish it from the queryable. **Results must always be materialized as read-only.** For this purpose the `ToReadOnlyListAsync()` extension method is used — it materializes the `IQueryable<ProductsListDTO>` into a `ReadOnlyCollection<ProductsListDTO>`, so `result` holds the executed, read-only collection. **This naming is mandatory.** |
 
 <br>
 
