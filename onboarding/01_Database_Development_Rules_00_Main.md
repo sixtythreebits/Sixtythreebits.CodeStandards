@@ -1234,11 +1234,11 @@ public record ProductDTO
     public DateTime? ProductDateCreated { get; init; }
     public int? CategoryID { get; init; }
     public string CategoryName { get; init; }
-    public IReadOnlyList<ProductImageDTO> ProductImages { get; init; }
+    public ReadOnlyCollection<ProductImage> ProductImages { get; init; }
     #endregion
 
     #region Nested Classes
-    public record ProductImageDTO
+    public record ProductImage
     {
         #region Properties
         public int? ProductImageID { get; init; }

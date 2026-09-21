@@ -401,7 +401,7 @@ var usersFiltered = Users
         UserID = item.UserID,
         UserFullname = $"{item.UserFirstname} {item.UserLastname}",
         UserEmail = item.UserEmail
-    }).ToList();
+    }).ToList().AsReadOnly();
 ```
 
 <br>

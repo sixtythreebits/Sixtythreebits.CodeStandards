@@ -113,12 +113,12 @@ These are one-way hashes (not reversible), unlike `.Encrypt()`/`.Decrypt()`, whi
 |---|---|---|
 | `.HasElements()` | `bool` | Checks whether a collection has any elements. Safe to call on a null collection — it simply returns false, so no separate null check is needed beforehand. |
 | `.SelectWithNextAndPrevious()` | `IEnumerable<...>` | An enhanced version of LINQ's Select, which exposes the previous and next item alongside the current one during projection. If there is no previous or next element (e.g. at the start or end of the collection), that value is null. |
+| `.ToReadOnlyCollectionAsync()` | `Task<ReadOnlyCollection<T>>` | Asynchronously executes an `IQueryable<T>` and converts the result to a `System.Collections.ObjectModel.ReadOnlyCollection<T>`. Use it wherever a query result should be returned as an immutable, read-only collection instead of a `List<T>`. |
 
-**Example:**
+**.HasElements() Example:**
 
 ```csharp
 var hasUsers = users.HasElements();
-
 if (hasUsers)
 {
     ...

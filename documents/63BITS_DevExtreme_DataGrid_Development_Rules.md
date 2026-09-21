@@ -122,7 +122,7 @@ Class properties and methods must be built **from the innermost level outward**:
 
 ### 5.4 GridModel Rules
 
-1. Any lookup/reference data (e.g. categories) needed by the grid must be stored in a private readonly field (e.g. `_categories`) using `IReadOnlyList<KeyValueTuple<TKey, string>>`, assigned through the constructor.
+1. Any lookup/reference data (e.g. categories) needed by the grid must be stored in a private readonly field (e.g. `_categories`) using `ReadOnlyCollection<KeyValueTuple<TKey, string>>`, assigned through the constructor.
    - `KeyValueTuple` (from `SixtyThreeBits.Libraries`) must be used for all drop-down/lookup data sources.
 2. `GridModel` must inherit from `DevExtremeGridModelBase63<GridModel.GridItem>`, providing its own `GridItem` as the generic type.
 3. Inheriting from `DevExtremeGridModelBase63` requires implementing a `Render(IHtmlHelper html)` method via `override`. This method is called from the View to render the DataGrid.

@@ -109,7 +109,7 @@ Next, let's add a `_categories` property to the `GridModel` and assign its value
 
 The `KeyValueTuple` class, provided by the `SixtyThreeBits.Libraries` namespace, represents a pair of **Key** and **Value**. This class is specifically designed to supply data to drop-down and lookup components throughout the system.
 
-![ProductsAdminModel.cs GridModel class with a readonly IReadOnlyList<KeyValueTuple<int?, string>> _categories field, assigned through a constructor that accepts the categories collection](../images/06_63BITS_Administration_Side_Part_01_Todo_Products_Grid/image7.png)
+![ProductsAdminModel.cs GridModel class with a readonly ReadOnlyCollection<KeyValueTuple<int?, string>> _categories field, assigned through a constructor that accepts the categories collection](../images/06_63BITS_Administration_Side_Part_01_Todo_Products_Grid/image7.png)
 
 <br>
 

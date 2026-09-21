@@ -58,7 +58,7 @@ Now let's add the following properties to our ViewModel class.
 The ViewModel includes two notable properties:
 
 1. `IFormFile ProductCoverImage` — handles uploaded files.
-2. `List<KeyValueSelectedTuple<int?, string>> Categories` — stores the list of categories for the dropdown.
+2. `ReadOnlyCollection<KeyValueSelectedTuple<int?, string>> Categories` — stores the collection of categories for the dropdown.
 
 Unlike the DevExtreme DataGrid, we use `KeyValueSelectedTuple` instead of `KeyValueTuple`. The key difference is the `bool IsSelected` property, which indicates whether an item should be pre-selected in the dropdown when the page is initially loaded.
 
@@ -121,7 +121,7 @@ Form validation is handled using validation classes located in **SixtyThreeBits.
 
 `ValidationResult63` is the class responsible for collecting validation errors and exposing properties, such as:
 
-- `Errors` — `IReadOnlyList<Error63>` collection.
+- `Errors` — `ReadOnlyCollection<Error63>` collection.
 - `ErrorsJson` — JSON string.
 - `ErrorMessage` — single concatenated string.
 - `HasErrors` — boolean indicating whether any validation errors are present.
