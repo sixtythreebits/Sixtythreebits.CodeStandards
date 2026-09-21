@@ -4,7 +4,7 @@ This document establishes a standardized approach for designing and implementing
 
 The goal is to ensure consistency, maintainability, and scalability across the codebase, enabling development teams to follow a unified pattern when accessing and managing data.
 
-Repositories, in 63BITS applications, are designed specifically for calling database functions and stored procedures using ORMs like EF Core, and return results via DTO C# records or simple values.
+Repositories, in 63BITS applications, are designed specifically for calling database functions and stored procedures using ORMs like EF Core, and return results wrapped in a [`Result63<T>`](02_63BITS_CSharp_Application_Development_Rules_02_Result_Pattern.md) that carries DTO C# records or simple values.
 
 <br>
 
@@ -83,7 +83,25 @@ Repositories/
 
 ## Repository Class
 
-All repository classes must inherit from the `RepositoryBase` class.
+All repository classes must inherit from the `RepositoryBase` class. `RepositoryBase`, in turn, inherits from [`TryCatchWrapper63`](02_63BITS_CSharp_Application_Development_Rules_03_TryCatchWrapper63.md), so every repository gets its standardized exception handling and logging.
+
+**Why `RepositoryBase` inherits from `TryCatchWrapper63`**
+
+Repository methods execute SQL Server stored procedures and functions, where runtime exceptions are common and cannot be prevented with validation or conditional checks. They come from external dependencies, such as:
+
+- Invalid database connection string
+- Database unavailable or unreachable (network issues)
+- Exceptions thrown within SQL code (stored procedure or function)
+
+Inheriting from `TryCatchWrapper63` lets every repository method:
+
+- Wrap each SQL execution in a standardized try/catch block, without repeating that block in every method
+- Capture and process exceptions consistently
+- Run common, reusable logic in the catch block — logging the exception and building a failure `Result63`
+- Log every exception the same way, through the `ILogger` passed to the constructor
+- Return a `Result63` / `Result63<T>` (carrying `IsError`, `ErrorMessage`, and `Exception`) instead of throwing, so callers always get a result object back
+
+This keeps error-handling code out of the repository methods, which improves maintainability and removes duplicated try/catch code across the data access layer.
 
 <br>
 
@@ -147,13 +165,13 @@ This design allows the stored procedure to distinguish between explicitly updati
 Once `ProductsIudDTO` is ready, the method can be implemented:
 
 ```csharp
-public async Task<int?> ProductsIUD(DatabaseActions databaseAction, int? productID, ProductsIudDTO product)
+public async Task<Result63<int?>> ProductsIUD(DatabaseActions databaseAction, int? productID, ProductsIudDTO product)
 {
     var productJson = product.ToJson();
 
-    productID = await TryToReturnAsyncTask(
-        logString: $"{nameof(ProductsIUD)}({nameof(databaseAction)} = {databaseAction}, {nameof(productID)} = {product}, {nameof(productJson)} = {productJson})",
-        asyncFuncToTry: async () =>
+    var result = await TryAsync(
+        logString: $"{nameof(ProductsIUD)}({nameof(databaseAction)} = {databaseAction}, {nameof(productID)} = {productID}, {nameof(productJson)} = {productJson})",
+        tryFunc: async () =>
         {
             using (var dbContext = _dbContextFactory.CreateDbContext())
             {
@@ -163,7 +181,7 @@ public async Task<int?> ProductsIUD(DatabaseActions databaseAction, int? product
                     sqlParameters:
                     [
                         databaseAction.ToSqlParameter(SqlDbType.TinyInt),
-                        productID.ToSqlParameter(SqlDbType.Int),
+                        productID.ToSqlParameterOutput(SqlDbType.Int),
                         productJson.ToSqlParameter(SqlDbType.NVarChar),
                     ]
                 );
@@ -177,7 +195,7 @@ public async Task<int?> ProductsIUD(DatabaseActions databaseAction, int? product
         }
     );
 
-    return productID;
+    return result;
 }
 ```
 
@@ -199,11 +217,13 @@ public enum DatabaseActions
 | Code | Description |
 |---|---|
 | `var productJson = product.ToJson();` | Declares a variable that converts the DTO to JSON. Its name also matches the corresponding stored procedure parameter. |
-| `productID = await TryToReturnAsyncTask(...)` | Calls `TryToReturnAsyncTask` to wrap the stored procedure call in a try/catch block and return the newly inserted (or already provided) `productID`. |
-| `logString` | The first parameter of `TryToReturnAsyncTask`. Builds a string representing which method was called, what parameters were passed, and their values. If an exception occurs, this string is logged, which aids debugging by identifying the method, parameters, and values involved. |
-| `asyncFuncToTry` | The second parameter of `TryToReturnAsyncTask`. An async delegate containing the code that must be wrapped in a try/catch block. |
+| `Task<Result63<int?>>` return type | The method returns a `Result63<int?>` instead of a bare `int?`. SQL failures are reported through the result rather than thrown, so callers must check `IsError` before reading `Value`. See [Result63 Pattern](02_63BITS_CSharp_Application_Development_Rules_02_Result_Pattern.md). |
+| `var result = await TryAsync(...)` | Calls `TryAsync<T>`, inherited from `TryCatchWrapper63` through `RepositoryBase`, to wrap the stored procedure call in a try/catch block. On success, the returned `Result63<int?>` holds the newly inserted (or already provided) `productID` in `Value`. On failure, the exception is logged and `IsError` is `true`, with `ErrorMessage` and `Exception` populated. The outer variable is named `result` because it holds the `Result63`; inside the delegate, `result` holds the raw data (as in the list and get-single examples below). |
+| `logString` | The first parameter of `TryAsync`. Builds a string representing which method was called, what parameters were passed, and their values. If an exception occurs, this string is logged, which aids debugging by identifying the method, parameters, and values involved. |
+| `tryFunc` | The second parameter of `TryAsync`. An async delegate containing the code that must be wrapped in a try/catch block. |
 | `using (var dbContext = _dbContextFactory.CreateDbContext())` | Creates a `dbContext` via the `_dbContextFactory` received through the constructor. |
 | `var sqb = new SqlQueryBuilder(...)` | Creates an instance of the `SqlQueryBuilder` class, developed by the 63BITS team and located at `SixtyThreeBits.Core → Libraries → Database → SqlQueryBuilder.cs`. This class builds and executes a proper SQL query. The `dbContext`, `databaseObjectName` (the stored procedure or function name), and `sqlParameters` are passed to its constructor to build the query. |
+| `productID.ToSqlParameterOutput(SqlDbType.Int)` | Declares the ID parameter as an output parameter, so the ID generated by the stored procedure can be read back after execution. |
 | `await sqb.ExecuteStoredProcedure();` | Executes the stored procedure call against the database. |
 | `productID = sqb.GetNextOutputParameterValue<int?>();` | Retrieves the newly inserted ID from the database. |
 
@@ -235,11 +255,11 @@ public record ProductsListDTO
 Once `ProductsListDTO` is ready, the method can be implemented:
 
 ```csharp
-public async Task<List<ProductsListDTO>> ProductsList()
+public async Task<Result63<List<ProductsListDTO>>> ProductsList()
 {
-    var result = await TryToReturnAsyncTask(
+    var result = await TryAsync(
         logString: $"{nameof(ProductsList)}()",
-        asyncFuncToTry: async () =>
+        tryFunc: async () =>
         {
             using (var dbContext = _dbContextFactory.CreateDbContext())
             {
@@ -264,11 +284,11 @@ public async Task<List<ProductsListDTO>> ProductsList()
 
 **Code Breakdown**
 
-The `TryToReturnAsyncTask`, `logString`, `asyncFuncToTry`, `dbContext`, and `SqlQueryBuilder` mechanics are identical to those described in [Method Calling IUD Stored Procedure](#method-calling-iud-stored-procedure). Only the differences specific to a list method are described below.
+The `TryAsync`, `logString`, `tryFunc`, `dbContext`, and `SqlQueryBuilder` mechanics are identical to those described in [Method Calling IUD Stored Procedure](#method-calling-iud-stored-procedure). Only the differences specific to a list method are described below.
 
 | Code | Description |
 |---|---|
-| `Task<List<ProductsListDTO>>` return type | A list method returns a `List<ProductsListDTO>` containing every record produced by the table-valued function, rather than a single `int?`. |
+| `Task<Result63<List<ProductsListDTO>>>` return type | A list method returns a `Result63<List<ProductsListDTO>>`. On success, `Value` holds a `List<ProductsListDTO>` containing every record produced by the table-valued function, rather than a single `int?`. |
 | `ProductsList()` — no parameters | This method takes no parameters, so no `DatabaseActions` enum or DTO is passed, and the `SqlQueryBuilder` constructor receives no `sqlParameters` argument. Consequently, `logString` records the method name with empty parentheses: `ProductsList()`. |
 | `var resultQueryable = sqb.ExecuteTableValuedFunction<ProductsListDTO>();` | Calls `ExecuteTableValuedFunction` to execute the function and return an `IQueryable<ProductsListDTO>`. The variable is explicitly named `resultQueryable` to make clear that the result is still an `IQueryable` — not yet materialized — so sorting and filtering can be composed before the query reaches the database. **This naming is mandatory.** |
 | `resultQueryable = resultQueryable.OrderByDescending(item => item.ProductDateCreated);` | Applies a descending sort by `ProductDateCreated`. As a deferred `IQueryable` operation, it is translated into SQL rather than executed in memory. |
@@ -314,11 +334,11 @@ public record ProductDTO
 Once `ProductDTO` is ready, the method can be implemented:
 
 ```csharp
-public async Task<ProductDTO> ProductsGetSingleByID(int? productID)
+public async Task<Result63<ProductDTO>> ProductsGetSingleByID(int? productID)
 {
-    var result = await TryToReturnAsyncTask(
+    var result = await TryAsync(
         logString: $"{nameof(ProductsGetSingleByID)}({nameof(productID)} = {productID})",
-        asyncFuncToTry: async () =>
+        tryFunc: async () =>
         {
             using (var dbContext = _dbContextFactory.CreateDbContext())
             {
@@ -345,11 +365,11 @@ public async Task<ProductDTO> ProductsGetSingleByID(int? productID)
 
 **Code Breakdown**
 
-The `TryToReturnAsyncTask`, `logString`, `asyncFuncToTry`, `dbContext`, and `SqlQueryBuilder` mechanics are identical to those described in [Method Calling IUD Stored Procedure](#method-calling-iud-stored-procedure). Only the differences specific to a get-single method are described below.
+The `TryAsync`, `logString`, `tryFunc`, `dbContext`, and `SqlQueryBuilder` mechanics are identical to those described in [Method Calling IUD Stored Procedure](#method-calling-iud-stored-procedure). Only the differences specific to a get-single method are described below.
 
 | Code | Description |
 |---|---|
-| `Task<ProductDTO>` return type | A get-single method returns a single `ProductDTO` object. |
+| `Task<Result63<ProductDTO>>` return type | A get-single method returns a `Result63<ProductDTO>`. On success, `Value` holds a single `ProductDTO` object. |
 | `ProductsGetSingleByID(int? productID)` | Takes `productID` as a parameter, which is passed to the `SqlQueryBuilder` as a single `sqlParameter`. |
 | `var resultJson = await sqb.ExecuteScalarValuedFunction<string>();` | Calls `ExecuteScalarValuedFunction` to execute the scalar-valued function. The function returns a single scalar value — a JSON string representing the full object graph — which is captured in `resultJson`. The variable is explicitly named `resultJson` to make clear that the result is a JSON string. **This naming is mandatory.** |
 | `var result = resultJson.DeserializeJsonTo<ProductDTO>();` | Deserializes the returned JSON string into a `ProductDTO` instance, including any nested records such as `ProductImages`. The deserialized variable is explicitly named `result` to distinguish it from the JSON string. **This naming is mandatory.** |
