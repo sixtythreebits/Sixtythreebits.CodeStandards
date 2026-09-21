@@ -91,7 +91,7 @@ The following properties are inherited through the inheritance chain: `WebsiteMo
 Pay close attention to the null-conditional operator (`?`) used in repository method calls:
 
 ```csharp
-(await repository.ProductsList())?
+viewModel.Products = productsResult.Value?
 ```
 
 The question mark prevents null reference exceptions by safely handling null values during execution.

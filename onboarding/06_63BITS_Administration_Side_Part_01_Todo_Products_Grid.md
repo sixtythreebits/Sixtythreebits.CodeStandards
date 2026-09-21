@@ -313,8 +313,8 @@ Having all values submitted by the DevExtreme DataGrid, we call `repository.Prod
 Finally, we check whether the database operation succeeded or failed and set the corresponding viewModel values:
 
 ```csharp
-viewModel.IsSuccess = !repository.IsError;
-viewModel.Data = repository.ErrorMessage;
+viewModel.IsSuccess = !result.IsError;
+viewModel.Data = result.ErrorMessage;
 ```
 
 <br>
