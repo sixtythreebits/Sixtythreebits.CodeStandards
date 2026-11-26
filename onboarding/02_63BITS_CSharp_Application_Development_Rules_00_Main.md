@@ -347,6 +347,64 @@ public class Product
 
 <br>
 
+## Method Structure Rules
+
+<br>
+
+### Single Return Statement Rule
+
+A method must have exactly one `return` statement, and it must be the last statement of the method.
+Returning from the middle of a method is strictly prohibited. This includes early returns, guard clauses, and a `return` inside an `if`, a loop, a `switch` or a `using` block.
+
+Build the method around the single exit point:
+- Declare the result variable at the top of the method and give it its default value (`var viewModel = default(ViewModel);`, `var isSuccess = false;`, an empty list, and so on).
+- Write each `if` so that it checks for the success case (`if (isValid)`), not the failure case (`if (!isValid) return ...`). Nest the next steps inside it.
+- Assign the result only where the logic succeeds. On every other path the result keeps its default value.
+- Return the result variable once, at the end of the method.
+
+The same rule applies to `void` methods: do not use `return;` to leave a method early.
+Each lambda and local function counts as its own method and also has only one `return`.
+
+```csharp
+// Wrong
+public string GetUserFullName(int? userID)
+{
+    if (!userID.HasValue)
+    {
+        return null;
+    }
+
+    var user = UsersGetSingleByID(userID);
+    if (user == null)
+    {
+        return null;
+    }
+
+    return $"{user.FirstName} {user.LastName}";
+}
+
+// Correct
+public string GetUserFullName(int? userID)
+{
+    var fullName = default(string);
+
+    var isUserIDCaptured = userID.HasValue;
+    if (isUserIDCaptured)
+    {
+        var user = UsersGetSingleByID(userID);
+        var isUserFound = user != null;
+        if (isUserFound)
+        {
+            fullName = $"{user.FirstName} {user.LastName}";
+        }
+    }
+
+    return fullName;
+}
+```
+
+<br>
+
 ## If Statement Rules
 
 <br>
